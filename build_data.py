@@ -19,7 +19,7 @@ def category(t):
  return None
 class H(osmium.SimpleHandler):
  def __init__(self):
-  super().__init__();self.ids={};self.points=[];self.edges=[];self.poi={k:[] for k in ['park','shop','water']};self.areas=[];self.stops={};self.cells={};self.routes=[];self.addr=[]
+  super().__init__();self.ids={};self.points=[];self.edges=[];self.poi={k:[] for k in ['park','shop','water']};self.areas=[];self.stops={};self.stop_names={};self.shops=[];self.cells={};self.routes=[];self.addr=[]
  def idx(self,n):
   i=self.ids.get(n.ref)
   if i is None:
@@ -31,10 +31,12 @@ class H(osmium.SimpleHandler):
   t=n.tags
   cat=category(t)
   if cat:self.poi[cat].append(p)
+  if cat=='shop':self.shops.append([round(p[0],5), round(p[1],5),t.get('name:ru') or t.get('name') or t.get('brand') or 'Крупный магазин'])
   if t.get('place') in ('suburb','quarter','neighbourhood','town','village') and (name:=t.get('name:ru') or t.get('name')):
    self.areas.append((name,p))
   if t.get('public_transport') in ('stop_position','platform') or t.get('highway')=='bus_stop' or t.get('railway') in ('tram_stop','station','halt','subway_entrance'):
    self.stops[('n',n.id)]=p
+   self.stop_names[('n',n.id)]=t.get('name:ru') or t.get('name') or ''
   if t.get('addr:street') and t.get('addr:housenumber'):
    self.addr.append((t.get('addr:street'),t.get('addr:housenumber'),p))
  def way(self,w):
@@ -44,13 +46,17 @@ class H(osmium.SimpleHandler):
   t=w.tags; hw=t.get('highway'); mid=(sum(p[0] for p in pts)/len(pts),sum(p[1] for p in pts)/len(pts))
   cat=category(t)
   if cat:
-   if cat=='shop':self.poi[cat].append(mid)
+   if cat=='shop':
+    self.poi[cat].append(mid)
+    self.shops.append([round(mid[0],5), round(mid[1],5),t.get('name:ru') or t.get('name') or t.get('brand') or 'Крупный магазин'])
    else:
     # Vertices of mapped boundary/river: sampled along segments, not centroid.
     for a,b in zip(pts,pts[1:]):
      count=max(1,math.ceil(dist(a,b)/65))
      for i in range(count):self.poi[cat].append((a[0]+(b[0]-a[0])*i/count,a[1]+(b[1]-a[1])*i/count))
-  if t.get('public_transport')=='platform' or t.get('railway')=='platform':self.stops[('w',w.id)]=mid
+  if t.get('public_transport')=='platform' or t.get('railway')=='platform':
+   self.stops[('w',w.id)]=mid
+   self.stop_names[('w',w.id)]=t.get('name:ru') or t.get('name') or ''
   if t.get('building') in ('apartments','residential','house','detached','terrace','dormitory'):
    k=(round((mid[0]-53.76)/.004),round((mid[1]-27.28)/.0068))
    # Use a real dwelling coordinate representative for each cell.
@@ -108,7 +114,7 @@ for cat,pts in h.poi.items():
    n=walknodes[int(i)];sec=round(float(d)/1.25);best[n]=min(best.get(n,10**9),sec)
  poi[cat]=list(best.items())
 # Route states, explicit boarding wait once per route, not every stop.
-trans=[]; states=0
+trans=[]; states=0; transitMeta=[]
 for typ,members,ref in h.routes:
  last=None
  for key in members:
@@ -116,6 +122,7 @@ for typ,members,ref in h.routes:
   if delta>170: last=None;continue
   if last and last[0]==u:continue
   state=len(h.points)+states;states+=1
+  transitMeta.append({'type':typ,'ref':ref,'stop':h.stop_names.get(key,''),'coord':[round(p[0],5),round(p[1],5)]})
   wait=240 if typ=='subway' else (360 if typ in ('bus','tram','trolleybus') else 480)
   trans.append([u,state,round(delta/1.25)+wait]);trans.append([state,u,round(delta/1.25)])
   if last:
@@ -126,6 +133,6 @@ for typ,members,ref in h.routes:
 addr={}
 for street,num,p in h.addr:
  if len(street)<100 and len(num)<20:addr.setdefault(street+' '+num,[round(p[0],5),round(p[1],5)])
-doc={'source':SOURCE,'generated':datetime.date.today().isoformat(),'bbox':BBOX,'points':[[round(a*1e5),round(b*1e5)] for a,b in h.points],'edges':h.edges,'trans':trans,'states':states,'candidates':candidates,'poi':poi,'addresses':[[s,*p] for s,p in sorted(addr.items())],'places':[[name,*p] for name,p in h.areas]}
+doc={'source':SOURCE,'generated':datetime.date.today().isoformat(),'bbox':BBOX,'points':[[round(a*1e5),round(b*1e5)] for a,b in h.points],'edges':h.edges,'trans':trans,'states':states,'transitMeta':transitMeta,'shopLocations':h.shops,'candidates':candidates,'poi':poi,'addresses':[[s,*p] for s,p in sorted(addr.items())],'places':[[name,*p] for name,p in h.areas]}
 with open('data/minsk.json','w',encoding='utf8') as f:json.dump(doc,f,ensure_ascii=False,separators=(',',':'))
 print('saved',len(candidates),'candidate cells',len(addr),'addresses',states,'transit states',len(trans),'transit edges',{k:len(v) for k,v in poi.items()},flush=True)
