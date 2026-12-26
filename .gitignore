@@ -1,0 +1,4 @@
+data/minsk.json
+*.osm.pbf
+node_modules/
+__pycache__/

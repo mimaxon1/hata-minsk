@@ -1,0 +1,11 @@
+const fs=require('node:fs');const vm=require('node:vm');const {performance}=require('node:perf_hooks');const assert=require('node:assert/strict');
+let output;const ctx=vm.createContext({fetch:async(url)=>new Response(fs.readFileSync(url)),Response,Blob,DecompressionStream,Uint8Array,Uint32Array,Float32Array,Int32Array,TextDecoder,console,postMessage:m=>{output=m}});
+vm.runInContext(fs.readFileSync('routing.js','utf8'),ctx);
+(async()=>{let t=performance.now();await ctx.onmessage({data:{type:'init'}});assert.equal(output.type,'ready');console.log('init',Math.round(performance.now()-t),'ms',output.info.counts);assert(output.info.addresses.length>25000);
+ const address=output.info.addresses.find(x=>x[0].includes('Независимости')&&x[0].endsWith(' 58'));console.log('test address',address);let lat=address?.[1]||53.901,lon=address?.[2]||27.56;
+ const run=async(mode,limit,amenities={})=>{let s=performance.now();await ctx.onmessage({data:{id:1,type:'calculate',lat,lon,mode,limit,amenities}});assert.equal(output.type,'result',output.message);assert(output.items.every(x=>x.seconds<=limit*60));for(const [k,v] of Object.entries(amenities))assert(output.items.every(x=>x.near[k]<=v));console.log(mode,limit,JSON.stringify(amenities),output.items.length,'cells',Math.round(performance.now()-s),'ms',output.items[0]?.name);return output.items.length};
+ for(const m of ['walk','transit','car']){let short=await run(m,15),long=await run(m,30);assert(long>=short&&long>0);await run(m,60);}
+ let all=await run('walk',30);for(const a of [{park:10},{water:10},{shop:10},{park:10,water:10,shop:10}])assert(await run('walk',30,a)<=all);
+ await ctx.onmessage({data:{id:99,type:'calculate',lat,lon,mode:'walk',limit:30,amenities:{},listings:[{title:'Synthetic near',lat,lon,price:1000,rooms:2},{title:'Synthetic far',lat:53.78,lon:27.8,price:500,rooms:1}]}});assert.equal(output.type,'result');assert.equal(output.flats.length,1);assert.equal(output.flats[0].title,'Synthetic near');assert(output.flats[0].min<5);console.log('PASS apartment exact-coordinate routing; distant listing excluded');
+ console.log('PASS real-data routes and monotonic filter checks');
+})().catch(e=>{console.error(e);process.exit(1)});
