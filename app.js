@@ -2,7 +2,7 @@
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
 let mode='transit',point=null,ready=false,addresses=[],places=[],selectedArea=null,results=[],rid=0,areaLayer,workMarker;
 let amenities={park:10,shop:10,water:10};
-let map,flatLayer,flats=[],catalog=[],feed=[],personal=[],view="flats";
+let map,flatLayer,flats=[],catalog=[],feed=[],personal=[],view="areas";
 const status=$('#status');
 const statusText=t=>{status.textContent=t};
 const staySafe=url=>{try{const u=new URL(url);return ['http:','https:'].includes(u.protocol)?u.href:null}catch{return null}};
@@ -11,7 +11,7 @@ const norm=s=>s.toLowerCase().replace(/ё/g,'е').replace(/[^а-яa-z0-9\s]/g,' 
 const timeLabel=()=>$('#limit-label').textContent=$('#limit').value+' мин';
 function setPoint(lat,lon,name){if(!Number.isFinite(lat)||!Number.isFinite(lon)||lat<53.76||lat>54.03||lon<27.28||lon>27.84){statusText('Выбери место в пределах Минска и ближайших районов.');return}
  point={lat,lon,name};$('#point-label').textContent=name;$('#map-overlay').hidden=true;if(workMarker)workMarker.remove();workMarker=L.marker([lat,lon],{icon:L.divIcon({className:'work-marker',iconSize:[25,25],iconAnchor:[12,12]})}).addTo(map).bindTooltip('Работа');
- map.setView([lat,lon],Math.max(map.getZoom(),13));$('#calculate').disabled=!ready;statusText(ready?'Точка работы выбрана. Нажми «Найти районы».':'Загружаю дорожную сеть…');
+ map.setView([lat,lon],Math.max(map.getZoom(),13));$('#calculate').disabled=!ready;statusText(ready?'Точка работы выбрана. Нажми «Найти квартиры и районы».':'Загружаю дорожную сеть…');
  // Do not display stale results after selecting a different work point.
  invalidate();
 }
@@ -38,7 +38,7 @@ buildMap();
 const worker=new Worker('routing.js');
 worker.onmessage=e=>{let m=e.data;if(m.type==='ready'){ready=true;addresses=m.info.addresses;places=m.info.places;$('#data-date').textContent='Граф собран '+m.info.generated+'; '+m.info.counts.candidates.toLocaleString('ru')+' жилых зон.';$('#calculate').disabled=!point;statusText(point?'Готово к поиску':'Выбери адрес или точку работы.');}
 if(m.type==='error'){if(m.id&&m.id!==rid)return;statusText(m.message);$('#calculate').disabled=!ready||!point}
-if(m.type==='result'&&m.id===rid){results=m.items;flats=m.flats||[];selectedArea=null;$('#calculate').disabled=false;statusText(mode==='transit'?'Оценка по маршрутам OSM; ожидание и пересадки приближённые.':'Оценка по сети OSM, без пробок и ограничений в реальном времени.');renderResults();renderSources();renderMap();}};
+if(m.type==='result'&&m.id===rid){results=m.items;flats=m.flats||[];selectedArea=null;$('#calculate').disabled=false;const visibleFlats=filteredFlats().length;setView(visibleFlats?'flats':'areas');statusText(visibleFlats?'Найдено квартир: '+visibleFlats+' · жилых зон: '+results.length:results.length?'Найдено жилых зон: '+results.length+(catalog.length?'. Подходящих квартир нет.':'. База квартир пока не подключена.'):'Ничего не найдено. Увеличь время пути или убери часть фильтров.');renderSources();}};
 worker.onerror=e=>statusText('Не удалось загрузить расчёт: '+e.message);
 worker.postMessage({type:'init'});
 $('#choose-map').onclick=()=>{statusText('Нажми на карту, чтобы поставить точку работы.');map.getContainer().focus();if(innerWidth<720)$('#map').scrollIntoView({behavior:'smooth'})};
@@ -46,7 +46,7 @@ $('#address-form').onsubmit=e=>{e.preventDefault();const q=norm($('#address').va
  const ss=q.split(' ').filter(x=>!['минск','мінск','ул','улица','вуліца','проспект','праспект','пр','г'].includes(x));const candidate=addresses.filter(a=>ss.every(v=>norm(a[0]).includes(v))).slice(0,20);
  if(!candidate.length)for(const p of places){if(ss.every(v=>norm(p[0]).includes(v)))candidate.push(p);if(candidate.length>=20)break}
  const box=$('#address-results');box.replaceChildren();box.hidden=false;if(!candidate.length){box.append(el('p','muted','Не найдено. Укажи точку на карте.'));return}
- for(const [name,y,x] of candidate){const b=el('button','',name);b.type='button';b.onclick=()=>{$('#address').value=name;box.hidden=true;setPoint(y,x,name)};box.append(b)}
+ const choose=(name,y,x)=>{$('#address').value=name;box.hidden=true;setPoint(y,x,name);if(point&&ready)$('#calculate').click()};const exact=candidate.filter(a=>norm(a[0])===q);if(exact.length===1){choose(...exact[0]);return}if(candidate.length===1){choose(...candidate[0]);return}for(const [name,y,x] of candidate){const b=el('button','',name);b.type='button';b.onclick=()=>choose(name,y,x);box.append(b)}
 };
 $$('#modes button').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;$$('#modes button').forEach(a=>a.classList.toggle('active',a===b));invalidate()});
 $('#limit').oninput=()=>{timeLabel();invalidate()};
@@ -87,5 +87,5 @@ function filteredFlats(){const budget=Number($('#budget').value),rooms=Number($(
 function flatCard(a){const card=el('div','flat-card');const line=el('div','flat-line');line.append(el('strong','flat-price',a.price.toLocaleString('ru')+' BYN/мес.'),el('span','commute',a.min+' мин'));card.append(line,el('h3','',a.title),el('p','muted',a.rooms+' комн.'+(a.area?' · '+a.area+' м²':'')+' · '+a.source+(a.updated?' · '+a.updated:'')));const n=Object.entries(a.near).map(([k,v])=>({park:'Парк',shop:'Магазин',water:'Вода'}[k])+' '+v+' мин').join(' · ');if(n)card.append(el('p','muted',n));const actions=el('div','flat-actions'), link=el('a','outline','Объявление ↗');link.href=a.url;link.target='_blank';link.rel='noopener noreferrer';const b=el('button','outline','♡ Сохранить');b.onclick=()=>{if(!saved.some(x=>x.url===a.url)){saved.push({id:crypto.randomUUID(),title:a.title,url:a.url,price:a.price,minutes:a.min});persist()}b.textContent='✓ Сохранено'};actions.append(link,b);card.append(actions);return card}
 function renderResults(){const v=filteredFlats();$('#flat-count').textContent=v.length;if(view==='areas'){renderAreas();return}const r=$('#results');r.replaceChildren();if(!v.length){const p=el('div','empty');p.append(el('div','empty-icon','⌂'),el('h3','',catalog.length?'Нет подходящих квартир':'Нет подключённой базы квартир'),el('p','',catalog.length?'Выбери работу, затем нажми поиск или измени фильтры.':'Подключи разрешённую выгрузку или добавь свой список. Районы уже можно рассчитывать отдельно.'));r.append(p);return}r.append(el('div','result-summary',v.length+' квартир · по возрастанию цены'));for(const a of v){const c=flatCard(a);c.onclick=e=>{if(e.target.closest('a,button'))return;map.setView([a.lat,a.lon],15);};r.append(c)}}
 function renderMap(){flatLayer.clearLayers();if(view==='areas'){renderAreasMap();return}areaLayer.clearLayers();$('#legend').hidden=true;for(const a of filteredFlats()){const label=el('span','price-tag',a.price.toLocaleString('ru')+' р.');L.marker([a.lat,a.lon],{icon:L.divIcon({html:label,className:'flat-pin',iconSize:[80,30],iconAnchor:[40,15]})}).addTo(flatLayer).bindPopup(flatCard(a),{maxWidth:290})}}
-for(const [id,val] of [['flat-tab','flats'],['area-tab','areas']])$("#"+id).onclick=()=>{view=val;$('#flat-tab').classList.toggle('active',val==='flats');$('#area-tab').classList.toggle('active',val==='areas');renderResults();renderMap()};
+function setView(val){view=val;$('#flat-tab').classList.toggle('active',val==='flats');$('#area-tab').classList.toggle('active',val==='areas');renderResults();renderMap()}for(const [id,val] of [['flat-tab','flats'],['area-tab','areas']])$("#"+id).onclick=()=>setView(val);
 fetch('data/listings.json').then(r=>{if(!r.ok)throw Error(r.status);return r.json()}).then(data=>{feed=sanitizeListings(data);refreshCatalog()}).catch(()=>refreshCatalog());refreshCatalog();
