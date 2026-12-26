@@ -1,5 +1,5 @@
 const fs=require('node:fs');const vm=require('node:vm');const {performance}=require('node:perf_hooks');const assert=require('node:assert/strict');
-let output;const ctx=vm.createContext({fetch:async(url)=>new Response(fs.readFileSync(url)),Response,Blob,DecompressionStream,Uint8Array,Uint32Array,Float32Array,Int32Array,TextDecoder,console,postMessage:m=>{output=m}});
+let output;const ctx=vm.createContext({fetch:async(url)=>new Response(fs.readFileSync(url.split('?')[0])),Response,Blob,DecompressionStream,Uint8Array,Uint32Array,Float32Array,Int32Array,TextDecoder,console,postMessage:m=>{output=m}});
 vm.runInContext(fs.readFileSync('routing.js','utf8'),ctx);
 (async()=>{let t=performance.now();await ctx.onmessage({data:{type:'init'}});assert.equal(output.type,'ready');console.log('init',Math.round(performance.now()-t),'ms',output.info.counts);assert(output.info.addresses.length>25000);assert(output.info.shops.length>=400);assert(output.info.shops.filter(x=>typeof x[2]==='string'&&x[2]!=='Крупный магазин').length>=200);
  const address=output.info.addresses.find(x=>x[0].includes('Независимости')&&x[0].endsWith(' 58'));console.log('test address',address);let lat=address?.[1]||53.901,lon=address?.[2]||27.56;

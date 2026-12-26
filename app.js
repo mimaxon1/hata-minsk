@@ -75,7 +75,7 @@ $('#wizard-next').onclick=()=>setStep(step+1);
 $('#wizard-back').onclick=()=>setStep(step-1);
 $$('[data-step-to]').forEach(b=>b.onclick=()=>setStep(Number(b.dataset.stepTo)));
 $('#change-city').onclick=()=>{citySelected=false;point=null;furthest=1;$('#point-label').textContent='';$('#address').value='';$('#header-city').textContent='Беларусь';if(workMarker)workMarker.remove();invalidate();statusText('Выбери город или введи адрес.');syncWizard()};
-const worker=new Worker('routing.js?v=0.4.3');
+const worker=new Worker('routing.js?v=0.4.4');
 worker.onmessage=e=>{let m=e.data;if(m.type==='ready'){ready=true;addresses=m.info.addresses;places=m.info.places;shops=m.info.shops||[];$('#data-date').textContent='Граф собран '+m.info.generated+'; '+m.info.counts.candidates.toLocaleString('ru')+' жилых зон.';$('#calculate').disabled=!point;statusText(point?'Готово к поиску':'Выбери адрес или точку работы.');}
 if(m.type==='ready')syncWizard();
 if(m.type==='error'){if(m.id&&m.id!==rid)return;statusText(m.message);$('#calculate').disabled=!ready||!point}
