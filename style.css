@@ -68,3 +68,11 @@ footer{margin-top:16px;font-size:11px;color:#7a827c}footer #data-date{margin-lef
 #wizard .saved-short{display:block}
 #wizard .step-content .segmented button{padding:14px 5px;font-size:14px}
 }
+
+#wizard .filters{grid-area:filters}
+#wizard[data-step="4"] .filters{grid-area:filters;grid-template-columns:1fr auto;padding:10px 16px}
+#wizard[data-step="4"] .result-context .eyebrow{display:none}
+#wizard[data-step="4"] .result-context h2{font-size:19px;margin:0 0 4px}
+#wizard[data-step="4"] #status{font-size:12px}
+.route-summary{color:#3157b7;font-size:12px;font-weight:650;margin-top:8px}.route-steps{font-size:12px;color:#425650;margin-top:6px}.route-steps summary{cursor:pointer}.route-steps p{margin:4px 0}.flat-actions .route-button{margin-left:0;color:#3157b7}.flat-actions{gap:6px}.flat-actions button:last-child{margin-left:auto}
+@media(min-width:721px){#wizard[data-step="3"] .step-content h2{margin-bottom:5px}#wizard[data-step="3"] .step-description{margin-bottom:13px}#wizard[data-step="3"] hr{margin:12px 0}#wizard .amenity{padding:4px 0;margin:3px 0}}
