@@ -1,1 +1,146 @@
-{"schema":1,"listings":[]}
+[
+  {
+    "title": "Восточная улица 50",
+    "lat": 53.93622,
+    "lon": 27.59843,
+    "price": 1200,
+    "rooms": 2,
+    "area": 50,
+    "currency": "BYN",
+    "source": "Куфар · подборка ссылок",
+    "updated": "2026-12-26",
+    "url": "https://re.kufar.by/vi/minsk/snyat/kvartiru/1098220029"
+  },
+  {
+    "title": "улица Максима Богдановича 55",
+    "lat": 53.91865,
+    "lon": 27.56171,
+    "price": 1200,
+    "rooms": 2,
+    "area": 55,
+    "currency": "BYN",
+    "source": "Куфар · подборка ссылок",
+    "updated": "2026-12-26",
+    "url": "https://re.kufar.by/vi/minsk/snyat/kvartiru/1100512773"
+  },
+  {
+    "title": "улица Калиновского 24",
+    "lat": 53.94261,
+    "lon": 27.63743,
+    "price": 1400,
+    "rooms": 2,
+    "area": 49.95,
+    "currency": "BYN",
+    "source": "Куфар · подборка ссылок",
+    "updated": "2026-12-26",
+    "url": "https://re.kufar.by/vi/minsk/snyat/kvartiru/1098618976"
+  },
+  {
+    "title": "улица Славинского 37",
+    "lat": 53.9377,
+    "lon": 27.64119,
+    "price": 1215,
+    "rooms": 2,
+    "area": 50.8,
+    "currency": "BYN",
+    "source": "Куфар · подборка ссылок",
+    "updated": "2026-12-26",
+    "url": "https://re.kufar.by/vi/minsk/snyat/kvartiru/1099906282"
+  },
+  {
+    "title": "улица Кедышко 14А",
+    "lat": 53.92996,
+    "lon": 27.62087,
+    "price": 1210,
+    "rooms": 2,
+    "area": 37,
+    "currency": "BYN",
+    "source": "Куфар · подборка ссылок",
+    "updated": "2026-12-26",
+    "url": "https://re.kufar.by/vi/minsk/snyat/kvartiru/1093885085"
+  },
+  {
+    "title": "улица Максима Богдановича 54",
+    "lat": 53.91924,
+    "lon": 27.56652,
+    "price": 1508,
+    "rooms": 3,
+    "area": 55.2,
+    "currency": "BYN",
+    "source": "Куфар · подборка ссылок",
+    "updated": "2026-12-26",
+    "url": "https://re.kufar.by/vi/minsk/snyat/kvartiru/1100275471"
+  },
+  {
+    "title": "улица Козлова 7",
+    "lat": 53.90902,
+    "lon": 27.58195,
+    "price": 2714,
+    "rooms": 2,
+    "area": 53.7,
+    "currency": "BYN",
+    "source": "Куфар · подборка ссылок",
+    "updated": "2026-12-26",
+    "url": "https://re.kufar.by/vi/minsk/snyat/kvartiru/1092976298"
+  },
+  {
+    "title": "Цнянская улица 21",
+    "lat": 53.9249,
+    "lon": 27.58458,
+    "price": 1300,
+    "rooms": 1,
+    "area": 33,
+    "currency": "BYN",
+    "source": "Куфар · подборка ссылок",
+    "updated": "2026-12-26",
+    "url": "https://re.kufar.by/vi/minsk/snyat/kvartiru/1098299919"
+  },
+  {
+    "title": "улица Куйбышева 38",
+    "lat": 53.91921,
+    "lon": 27.57551,
+    "price": 1350,
+    "rooms": 1,
+    "area": 34.2,
+    "currency": "BYN",
+    "source": "Куфар · подборка ссылок",
+    "updated": "2026-12-26",
+    "url": "https://re.kufar.by/vi/minsk/snyat/kvartiru/1095733714"
+  },
+  {
+    "title": "улица Леонида Беды 26",
+    "lat": 53.9353,
+    "lon": 27.59306,
+    "price": 1357,
+    "rooms": 1,
+    "area": 40,
+    "currency": "BYN",
+    "source": "Куфар · подборка ссылок",
+    "updated": "2026-12-26",
+    "url": "https://re.kufar.by/vi/minsk/snyat/kvartiru/1098464796"
+  },
+  {
+    "title": "улица Некрасова 14",
+    "lat": 53.93206,
+    "lon": 27.59337,
+    "price": 1206,
+    "rooms": 1,
+    "area": 37,
+    "currency": "BYN",
+    "source": "Куфар · подборка ссылок",
+    "updated": "2026-12-26",
+    "url": "https://re.kufar.by/vi/minsk/snyat/kvartiru/1091932998"
+  },
+  {
+    "title": "Восточная улица 39",
+    "lat": 53.93461,
+    "lon": 27.59314,
+    "price": 1357,
+    "rooms": 1,
+    "area": 45.7,
+    "currency": "BYN",
+    "source": "Куфар · подборка ссылок",
+    "updated": "2026-12-26",
+    "url": "https://re.kufar.by/vi/minsk/snyat/kvartiru/1093651461"
+  }
+]
