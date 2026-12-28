@@ -1,22 +1,235 @@
-<!DOCTYPE html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Подбор районов Минска для аренды жилья с учётом времени дороги до работы, парков, магазинов и воды."><meta name="referrer" content="strict-origin-when-cross-origin"><title>ХАТА — жить ближе к работе</title><link rel="stylesheet" href="vendor/leaflet/leaflet.css"><link rel="stylesheet" href="style.css?v=0.4.4"></head>
-<body><header><a class="brand" href="#" aria-label="ХАТА — главная"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 10.1 12 2l9 8.1V21h-6v-7H9v7H3z"/></svg>ХАТА</a><nav><button id="nav-search" class="selected">Поиск жилья</button><button id="nav-saved">Мои варианты <span id="saved-count"></span></button></nav><span class="city" id="header-city">Беларусь</span></header>
-<main><section class="intro"><h1 id="wizard-title">Найди жильё ближе к работе</h1><p id="wizard-subtitle">Четыре простых шага до подходящей квартиры.</p></section>
-<nav class="stepper" aria-label="Шаги поиска"><button type="button" data-step-to="1"><span>1</span>Место работы</button><button type="button" data-step-to="2" disabled><span>2</span>Дорога</button><button type="button" data-step-to="3" disabled><span>3</span>Условия</button><button type="button" data-step-to="4" disabled><span>4</span>Квартиры</button></nav>
-<div class="layout" id="wizard" data-step="1"><aside class="panel filters"><section class="step-content" data-stage="1"><p class="eyebrow">ШАГ 1 ИЗ 4</p><h2>Где работаешь?</h2><p class="step-description">Выбери город на карте, затем точку работы. Или сразу введи адрес.</p><form id="address-form" class="address"><input id="address" placeholder="Минск, улица, номер дома" autocomplete="off" aria-label="Адрес работы"><button type="submit" class="small" title="Найти адрес">Найти</button></form><div id="address-results" role="listbox" aria-label="Найденные адреса" hidden></div><button id="choose-map" class="outline full">Указать на карте <span id="point-label"></span></button>
-<button type="button" id="change-city" class="outline full" hidden>Другой город</button><p class="muted" id="city-note">Пока доступны маршруты и квартиры Минска.</p></section>
-<section class="step-content" data-stage="2" hidden><p class="eyebrow">ШАГ 2 ИЗ 4</p><h2>Как добираться?</h2><p class="step-description">Выбери привычный транспорт и сколько времени готов тратить на дорогу в одну сторону.</p><div id="modes" class="segmented" role="group" aria-label="Способ передвижения"><button data-mode="walk">Пешком</button><button data-mode="transit" class="active">Транспорт</button><button data-mode="car">Авто</button></div><div class="label-row"><label for="limit">Допустимое время в пути</label><strong id="limit-label">30 мин</strong></div><input id="limit" type="range" min="5" max="60" step="5" value="30"><div class="ticks"><span>5</span><span>15</span><span>30</span><span>45</span><span>60 мин</span></div>
-</section><section class="step-content" data-stage="3" hidden><p class="eyebrow">ШАГ 3 ИЗ 4</p><h2>Какое жильё ищешь?</h2><p class="step-description">Задай бюджет, комнатность и то, что хочется иметь рядом.</p><div class="pair"><label>Макс. аренда<input id="budget" type="number" min="0" max="100000" value="1500" placeholder="BYN/мес."></label><label>Комнат<select id="rooms"><option value="">Любое</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4+</option></select></label></div>
-<hr><h2>Что рядом</h2><p class="muted filter-help">Укажи, что важно иметь рядом с жильём. Время — пешком.</p>
-<div id="amenities">
-<div class="amenity"><label><input type="checkbox" data-cat="park"><span>Парк</span></label><div class="tinyseg" data-category="park"><button data-min="5">5 мин</button><button data-min="10" class="active">10 мин</button><button data-min="15">15 мин</button></div></div>
-<div class="amenity"><label><input type="checkbox" data-cat="shop"><span>Крупный магазин</span></label><div class="tinyseg" data-category="shop"><button data-min="5">5 мин</button><button data-min="10" class="active">10 мин</button><button data-min="15">15 мин</button></div></div>
-<div class="amenity"><label><input type="checkbox" data-cat="water"><span>Вода <small>река, озеро</small></span></label><div class="tinyseg" data-category="water"><button data-min="5">5 мин</button><button data-min="10" class="active">10 мин</button><button data-min="15">15 мин</button></div></div>
-</div></section><section data-stage="4" hidden class="result-context"><div><p class="eyebrow">ШАГ 4 ИЗ 4</p><h2>Подходящие квартиры</h2><p id="search-summary" class="muted"></p></div></section><div class="wizard-actions"><button type="button" id="wizard-back" class="outline" hidden>Назад</button><button type="button" id="wizard-next" class="primary" disabled>Далее</button><button id="calculate" type="button" class="primary" hidden disabled>Показать квартиры</button></div><p id="status" class="muted" role="status">Загрузка дорожной сети…</p></aside>
-<div class="map-panel panel"><div id="city-map" aria-label="Карта Беларуси, выбор города"></div><div id="map" hidden aria-label="Карта Минска, выбор места работы"></div><div id="map-overlay" class="map-overlay"><span class="pin">◎</span><h2>Выбери точку работы на карте</h2><p>Укажи адрес или нажми на карту, чтобы рассчитать доступные районы.</p></div><div class="map-legend" id="legend" hidden><span class="dot"></span> Подходящая жилая зона <span class="workdot"></span> Работа <span class="shopdot"></span> Магазины</div></div>
-<aside class="panel results"><h2>Квартиры</h2><div class="result-tabs" role="group" aria-label="Результаты"><button id="flat-tab" class="active">Квартиры <span id="flat-count">0</span></button><button id="area-tab">Районы</button></div><div class="sort-row" id="sort-row"><label for="sort">Сортировка</label><select id="sort"><option value="commute">Ближе к работе</option><option value="price">Сначала дешевле</option></select></div><p class="route-note">Время и маршрут приблизительные, без расписаний. Выбранные магазины отмечены оранжевым, зелёные зоны и вода — контурами.</p><div id="results"><div class="empty"><h3>Загружаем подборку</h3><p>Укажи адрес работы для расчёта дороги.</p></div></div></aside>
-<section class="panel sources"><h2>Больше объявлений</h2><p class="muted" id="source-hint">Выбери подходящий район, чтобы искать объявления на площадках.</p><div id="source-links"><a href="https://re.kufar.by/l/minsk/snyat/kvartiru" target="_blank" rel="noopener noreferrer">Куфар ↗</a><a href="https://r.onliner.by/ak/" target="_blank" rel="noopener noreferrer">Onlíner ↗</a><a href="https://kutki.by/arenda/minsk/kvartiry/" target="_blank" rel="noopener noreferrer">Kutki ↗</a></div></section>
-<section class="panel saved-short"><h2>Мои объявления</h2><p id="feed-status" class="muted" role="status">Загрузка файла объявлений…</p><details class="import-details"><summary>Импорт своего списка</summary><label class="outline full import-label">Загрузить JSON с объявлениями<input type="file" id="listing-import" accept="application/json,.json"></label><p class="muted">Импорт разрешённой выгрузки или своего списка. Файл остаётся в этом браузере.</p></details><details class="add-flat"><summary>Добавить свою квартиру</summary><form id="flat-form"><label>Адрес<input id="flat-address" required maxlength="160" placeholder="Улица, дом"></label><label>Цена BYN/мес.<input id="flat-price" type="number" min="1" max="100000" required></label><label>Комнат<input id="flat-rooms" type="number" min="1" max="20" required></label><label>Ссылка<input id="flat-url" type="url" required></label><button class="outline" type="submit">Добавить на карту</button></form></details><hr><h2>Мои варианты</h2><p class="muted">Сохраняй ссылки на квартиры и сравнивай стоимость и дорогу.</p><button id="show-saved" class="outline full">Перейти к моим вариантам →</button></section>
-</div><section id="saved" class="panel saved" hidden><div class="label-row"><h2>Мои варианты</h2><button id="hide-saved" class="outline">Назад к поиску</button></div><form id="save-form"><label>Ссылка на объявление<input type="url" required id="listing-url" placeholder="https://…"></label><label>Адрес или название<input required id="listing-title" maxlength="160" placeholder="Улица, дом"></label><label>Аренда, BYN<input type="number" required id="listing-price" min="1" max="100000"></label><label>Минут до работы<input type="number" id="listing-minutes" min="0" max="300"></label><button class="primary" type="submit">Добавить</button></form><div id="saved-list"></div><p class="muted">Варианты сохраняются только в этом браузере. Никаких аккаунтов и передачи данных.</p></section>
-<footer>Данные © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL), извлечение <a href="https://download.bbbike.org/osm/bbbike/Minsk/">BBBike</a>. <a href="https://www.openstreetmap.org/fixthemap">Исправить карту</a>. <span id="data-date"></span></footer></main>
-<script src="vendor/leaflet/leaflet.js"></script><script src="app.js?v=0.4.4" defer></script></body></html>
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      name="description"
+      content="Сравните адреса в 115 городах Беларуси по дороге до работы, паркам, магазинам и воде."
+    />
+    <meta name="referrer" content="no-referrer" />
+    <title>ХАТА — аренда рядом с работой</title>
+    <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="vendor/leaflet/leaflet.js"></script>
+    <script defer src="catalog.js"></script>
+    <script defer src="basemap.js"></script>
+    <script defer src="app.js"></script>
+  </head>
+  <body>
+    <header>
+      <strong>ХАТА</strong>
+      <button id="city" aria-haspopup="dialog" disabled>
+        <i data-i="MapPin"></i><span>Минск</span><i data-i="ChevronDown"></i>
+      </button>
+      <nav>
+        <button id="rent" aria-label="Аренда" aria-pressed="true">
+          <i data-i="House"></i><span>Аренда</span></button
+        ><button id="saved" aria-label="Избранное" aria-pressed="false">
+          <i data-i="Heart"></i><span>Избранное</span></button
+        ><button id="help" aria-label="Как это работает">
+          <i data-i="CircleHelp"></i><span>Как это работает</span>
+        </button>
+      </nav>
+    </header>
+    <main>
+      <section class="filters">
+        <h1>
+          Найди квартиру в аренду<br />
+          <span id="where">в Минске</span> — с удобной дорогой на работу
+        </h1>
+        <p class="hint">
+          Задай место работы, бюджет и время в пути —<br />
+          и смотри варианты на карте.
+        </p>
+        <div class="search">
+          <label for="work">Где работаешь?</label>
+          <div class="field">
+            <i data-i="Search"></i
+            ><input
+              id="work"
+              autocomplete="off"
+              placeholder="Улица, дом или точка на карте"
+              aria-controls="workList"
+            /><button id="clear" aria-label="Очистить адрес">
+              <i data-i="X"></i>
+            </button>
+          </div>
+          <div class="suggestions" id="workList" hidden></div>
+        </div>
+        <div class="pair">
+          <div>
+            <label for="time">Время в пути</label>
+            <div class="field">
+              <i data-i="Clock"></i
+              ><select id="time"></select
+              ><i data-i="ChevronDown"></i>
+            </div>
+          </div>
+          <div>
+            <b>На чём добираться?</b>
+            <div id="modes" role="group" aria-label="Способ передвижения">
+              <button data-mode="walk" aria-pressed="false">
+                <i data-i="PersonStanding"></i>Пешком
+              </button>
+              <button data-mode="transit" aria-pressed="true">
+                <i data-i="BusFront"></i>Транспорт
+              </button>
+              <button data-mode="car" aria-pressed="false">
+                <i data-i="CarFront"></i>Авто
+              </button>
+            </div>
+          </div>
+        </div>
+        <p id="transit" class="muted" role="status"></p>
+        <label for="budget">Бюджет</label>
+        <div class="field">
+          <i data-i="Coins"></i
+          ><select id="budget">
+            <option value="0">Любой бюджет</option></select
+          ><i data-i="ChevronDown"></i>
+        </div>
+        <div class="row">
+          <b>Рядом желательно</b
+          ><select aria-label="Пешком до объектов" id="near">
+            <option value="5">5 мин</option>
+            <option value="10" selected>10 мин</option>
+            <option value="15">15 мин</option>
+          </select>
+        </div>
+        <div id="chips">
+          <button data-cat="park" aria-pressed="false">
+            <i data-i="TreePine"></i>Парк</button
+          ><button data-cat="shop" aria-pressed="false">
+            <i data-i="ShoppingCart"></i>Магазин</button
+          ><button data-cat="water" aria-pressed="false">
+            <i data-i="Waves"></i>Водоём
+          </button>
+        </div>
+      </section>
+      <section id="mapwrap" aria-label="Карта выбранного города">
+        <div id="map"></div>
+        <div id="legend">
+          <div><span></span><span id="zone">До 30 мин (транспорт)</span></div>
+          <div><i data-i="MapPin"></i>Место работы</div>
+        </div>
+        <button id="center" aria-label="Вернуться к точке работы">
+          <i data-i="Navigation"></i>
+        </button>
+        <div id="notice" role="status">Загружаем карту…</div>
+        <button id="retry" hidden>Повторить загрузку</button>
+      </section>
+      <section id="results">
+        <div class="row">
+          <strong id="count">Квартиры</strong
+          ><select id="sort" aria-label="Сортировка">
+            <option value="time">По времени в пути</option>
+            <option value="price">Сначала дешевле</option>
+          </select>
+        </div>
+        <p class="muted" id="summary" aria-live="polite"></p>
+        <button class="primary" id="check" disabled>
+          <i data-i="Plus"></i>Проверить адрес квартиры
+        </button>
+        <form id="add" hidden>
+          <div class="search">
+            <label for="home">Адрес квартиры</label>
+            <div class="field">
+              <i data-i="MapPin"></i
+              ><input
+                id="home"
+                autocomplete="off"
+                placeholder="Найди дом или нажми на карту"
+              />
+            </div>
+            <div class="suggestions" hidden id="homeList"></div>
+          </div>
+          <div class="row">
+            <input
+              id="price"
+              type="number"
+              min="1"
+              max="100000"
+              placeholder="BYN / мес."
+              aria-label="Цена в BYN"
+            /><input
+              id="url"
+              type="url"
+              placeholder="Ссылка (необязательно)"
+              aria-label="Ссылка"
+            />
+          </div>
+          <p class="muted" id="formHint" role="status">
+            Цена необязательна. Адрес сохранится в этом браузере.
+          </p>
+          <button class="primary">Добавить и сравнить</button>
+        </form>
+        <div id="cards"></div>
+        <div id="districts"></div>
+        <details>
+          <summary>Мой список адресов</summary>
+          <p class="muted">
+            Импорт личного JSON в выбранный город. Данные остаются в браузере.
+          </p>
+          <input type="file" accept="application/json" id="import" />
+          <p id="importStatus" role="status"></p>
+        </details>
+      </section>
+      <footer>
+        <i data-i="Info"></i>
+        <div>
+          <strong id="feed">Проверяем каталог</strong><small id="stamp"></small>
+        </div>
+        <button id="info" aria-label="О данных">
+          <i data-i="CalendarDays"></i>
+        </button>
+      </footer>
+    </main>
+    <dialog id="cities">
+      <button class="close" aria-label="Закрыть"><i data-i="X"></i></button>
+      <h2>Выбери город</h2>
+      <input
+        id="lookup"
+        type="search"
+        placeholder="Название на русском или белорусском"
+        aria-label="Найти город"
+      />
+      <div id="options"></div>
+    </dialog>
+    <dialog id="about">
+      <button class="close" aria-label="Закрыть"><i data-i="X"></i></button>
+      <h2>Как это работает</h2>
+      <p>
+        Выбери город и место работы по адресу или на карте. При первом запуске в
+        Минске показан пример. Сиреневые отметки — жилые точки, от которых можно
+        успеть за выбранное время по оценке модели. Каждая представляет один дом
+        в ячейке около 450 м.
+      </p>
+      <p>
+        Нажми «Проверить адрес квартиры», выбери дом и сравни дорогу. Бюджет
+        применяется к известным ценам. Без цены адрес остаётся в списке.
+        Избранное и свои адреса хранятся только в этом браузере.
+      </p>
+      <p>
+        Пешком — около 4,5 км/ч, авто — без пробок и ограничений поворотов, плюс
+        5 минут на парковку. Транспорт — схематически по остановкам OSM, без
+        расписаний. Близость воды и парков рассчитана до границы, доступ к ней
+        не гарантирован.
+      </p>
+      <p id="source"></p>
+      <p>
+        Карта и маршруты ©
+        <a
+          href="https://www.openstreetmap.org/copyright"
+          target="_blank"
+          rel="noopener"
+          >OpenStreetMap contributors</a
+        >,
+        <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>
+        через
+        <a href="https://download.geofabrik.de/europe/belarus.html">Geofabrik</a
+        >. <a href="data/cities.json">Перечень городов</a>.
+      </p>
+    </dialog>
+  </body>
+</html>

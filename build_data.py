@@ -1,14 +1,15 @@
-"""Generate Minsk offline routing data from BBBike OSM PBF (ODbL).
+"""Generate a city routing graph from Geofabrik OSM PBF (ODbL).
 Travel-time estimates use a simplified directed graph, not live navigation."""
-import osmium, math, json, sys, collections, datetime
+import osmium, math, json, sys, os
 import numpy as np
 from scipy.spatial import cKDTree
-SOURCE='https://download.bbbike.org/osm/bbbike/Minsk/Minsk.osm.pbf'
-# Minsk city and close residential suburbs; preserve paths in a wider routing bbox.
-BBOX=(53.76,27.28,54.03,27.84)
+SOURCE='https://download.geofabrik.de/europe/belarus.html'
+CITY=json.loads(os.environ['CITY'])
+BBOX=CITY['bbox']
+LON=111195*math.cos(math.radians(CITY['lat']))
 def inside(p):return BBOX[0]<=p[0]<=BBOX[2] and BBOX[1]<=p[1]<=BBOX[3]
-def xy(p):return [p[1]*65800,p[0]*111195]
-def dist(a,b):return math.hypot((a[1]-b[1])*65800,(a[0]-b[0])*111195)
+def xy(p):return [p[1]*LON,p[0]*111195]
+def dist(a,b):return math.hypot((a[1]-b[1])*LON,(a[0]-b[0])*111195)
 walk_exclude={'motorway','motorway_link','trunk','trunk_link','construction','proposed','raceway','busway','steps_elevator'}
 drive_speeds={'motorway':85,'motorway_link':40,'trunk':65,'trunk_link':40,'primary':48,'primary_link':35,'secondary':40,'secondary_link':30,'tertiary':32,'tertiary_link':25,'unclassified':25,'residential':25,'living_street':12,'service':15,'track':15}
 def allowed(t,key):return t.get(key) not in ('no','private','customers','permit')
@@ -32,7 +33,7 @@ class H(osmium.SimpleHandler):
   cat=category(t)
   if cat:self.poi[cat].append(p)
   if cat=='shop':self.shops.append([round(p[0],5), round(p[1],5),t.get('name:ru') or t.get('name') or t.get('brand') or 'Крупный магазин'])
-  if t.get('place') in ('suburb','quarter','neighbourhood','town','village') and (name:=t.get('name:ru') or t.get('name')):
+  if t.get('place') in ('city','suburb','quarter','neighbourhood','town','village') and (name:=t.get('name:ru') or t.get('name')):
    self.areas.append((name,p))
   if t.get('public_transport') in ('stop_position','platform') or t.get('highway')=='bus_stop' or t.get('railway') in ('tram_stop','station','halt','subway_entrance'):
    self.stops[('n',n.id)]=p
@@ -58,7 +59,7 @@ class H(osmium.SimpleHandler):
    self.stops[('w',w.id)]=mid
    self.stop_names[('w',w.id)]=t.get('name:ru') or t.get('name') or ''
   if t.get('building') in ('apartments','residential','house','detached','terrace','dormitory'):
-   k=(round((mid[0]-53.76)/.004),round((mid[1]-27.28)/.0068))
+   k=(round((mid[0]-BBOX[0])/.004),round((mid[1]-BBOX[1])/.0068))
    # Use a real dwelling coordinate representative for each cell.
    if k not in self.cells or t.get('building')=='apartments' and not self.cells[k][1]:self.cells[k]=(mid,t.get('building')=='apartments')
    if t.get('addr:street') and t.get('addr:housenumber'):self.addr.append((t.get('addr:street'),t.get('addr:housenumber'),mid))
@@ -96,6 +97,7 @@ wkd=cKDTree([xy(h.points[i]) for i in walknodes]);dkd=cKDTree([xy(h.points[i]) f
 def snap(p,kind='walk'):
  kd,ids=(wkd,walknodes) if kind=='walk' else (dkd,drivenodes)
  d,i=kd.query(xy(p));return int(ids[i]),round(float(d))
+if not h.areas:h.areas.append((CITY['name'],(CITY['lat'],CITY['lon'])))
 areas=cKDTree([xy(p) for name,p in h.areas])
 candidates=[]
 for p,apt in h.cells.values():
@@ -133,6 +135,6 @@ for typ,members,ref in h.routes:
 addr={}
 for street,num,p in h.addr:
  if len(street)<100 and len(num)<20:addr.setdefault(street+' '+num,[round(p[0],5),round(p[1],5)])
-doc={'source':SOURCE,'generated':datetime.date.today().isoformat(),'bbox':BBOX,'points':[[round(a*1e5),round(b*1e5)] for a,b in h.points],'edges':h.edges,'trans':trans,'states':states,'transitMeta':transitMeta,'shopLocations':h.shops,'candidates':candidates,'poi':poi,'addresses':[[s,*p] for s,p in sorted(addr.items())],'places':[[name,*p] for name,p in h.areas]}
-with open('data/minsk.json','w',encoding='utf8') as f:json.dump(doc,f,ensure_ascii=False,separators=(',',':'))
+doc={'source':SOURCE,'generated':os.environ['SOURCE_DATE'],'bbox':BBOX,'points':[[round(a*1e5),round(b*1e5)] for a,b in h.points],'edges':h.edges,'trans':trans,'states':states,'transitMeta':transitMeta,'shopLocations':h.shops,'candidates':candidates,'poi':poi,'addresses':[[s,*p] for s,p in sorted(addr.items())],'places':[[name,*p] for name,p in h.areas]}
+with open('data/city.json','w',encoding='utf8') as f:json.dump(doc,f,ensure_ascii=False,separators=(',',':'))
 print('saved',len(candidates),'candidate cells',len(addr),'addresses',states,'transit states',len(trans),'transit edges',{k:len(v) for k,v in poi.items()},flush=True)

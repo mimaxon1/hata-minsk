@@ -1,14 +1,133 @@
-const fs=require('node:fs');const vm=require('node:vm');const {performance}=require('node:perf_hooks');const assert=require('node:assert/strict');
-let output;const ctx=vm.createContext({fetch:async(url)=>new Response(fs.readFileSync(url.split('?')[0])),Response,Blob,DecompressionStream,Uint8Array,Uint32Array,Float32Array,Int32Array,TextDecoder,console,postMessage:m=>{output=m}});
-vm.runInContext(fs.readFileSync('routing.js','utf8'),ctx);
-(async()=>{let t=performance.now();await ctx.onmessage({data:{type:'init'}});assert.equal(output.type,'ready');console.log('init',Math.round(performance.now()-t),'ms',output.info.counts);assert(output.info.addresses.length>25000);assert(output.info.shops.length>=400);assert(output.info.shops.filter(x=>typeof x[2]==='string'&&x[2]!=='Крупный магазин').length>=200);
- const address=output.info.addresses.find(x=>x[0].includes('Независимости')&&x[0].endsWith(' 58'));console.log('test address',address);let lat=address?.[1]||53.901,lon=address?.[2]||27.56;
- const run=async(mode,limit,amenities={})=>{let s=performance.now();await ctx.onmessage({data:{id:1,type:'calculate',lat,lon,mode,limit,amenities}});assert.equal(output.type,'result',output.message);assert(output.items.every(x=>x.seconds<=limit*60));for(const [k,v] of Object.entries(amenities))assert(output.items.every(x=>x.near[k]<=v));console.log(mode,limit,JSON.stringify(amenities),output.items.length,'cells',Math.round(performance.now()-s),'ms',output.items[0]?.name);return output.items.length};
- for(const m of ['walk','transit','car']){let short=await run(m,15),long=await run(m,30);assert(long>=short&&long>0);await run(m,60);}
- let all=await run('walk',30);for(const a of [{park:10},{water:10},{shop:10},{park:10,water:10,shop:10}])assert(await run('walk',30,a)<=all);
- await ctx.onmessage({data:{id:99,type:'calculate',lat,lon,mode:'walk',limit:30,amenities:{},listings:[{title:'Synthetic near',lat,lon,price:1000,rooms:2},{title:'Synthetic far',lat:53.78,lon:27.8,price:500,rooms:1}]}});assert.equal(output.type,'result');assert.equal(output.flats.length,1);assert.equal(output.flats[0].title,'Synthetic near');assert(output.flats[0].min<5);console.log('PASS apartment exact-coordinate routing; distant listing excluded');
- const actual=JSON.parse(fs.readFileSync('data/listings.json','utf8'));assert(actual.length>=10);assert(actual.every(x=>x.currency==='BYN'&&x.url.startsWith('https://re.kufar.by/vi/minsk/snyat/kvartiru/')));assert.equal(new Set(actual.map(x=>x.url)).size,actual.length);
- await ctx.onmessage({data:{id:100,type:'calculate',lat,lon,mode:'transit',limit:30,amenities:{},listings:actual}});assert.equal(output.type,'result');const matching=output.flats.filter(x=>x.price<=1500);assert(matching.length>=2);assert(matching.every(x=>x.min<=30&&x.price<=1500));console.log('Real apartment links:',actual.length,'reachable under 1500 BYN:',matching.length, matching.map(x=>[x.title,x.price,x.min]));
- for(const mode of ['walk','transit','car']){await ctx.onmessage({data:{id:101,type:'calculate',lat,lon,mode,limit:60,amenities:{},listings:actual}});assert.equal(output.type,'result');assert(output.flats.length);let boarded=0;for(const x of output.flats){const r=x.route;assert(r&&r.legs.length);assert.equal(JSON.stringify(r.legs[0].points[0]),JSON.stringify([x.lat,x.lon]));assert.equal(JSON.stringify(r.legs.at(-1).points.at(-1)),JSON.stringify([lat,lon]));assert(r.legs.every(l=>['walk','car','surface','subway','train','bus','trolleybus','tram'].includes(l.type)&&l.seconds>=0&&l.points.length));assert.equal(r.rides,r.legs.filter(l=>!['walk','car'].includes(l.type)).length);assert.equal(r.transfers,Math.max(0,r.rides-1));assert(Math.abs(r.legs.reduce((s,l)=>s+l.seconds,0)+(mode==='car'?300:0)-x.seconds)<=3);boarded+=r.rides;}if(mode==='transit'){assert(boarded>0);const rides=output.flats.flatMap(x=>x.route.legs).filter(l=>!['walk','car'].includes(l.type));assert(rides.every(l=>l.ref&&l.from&&l.to&&l.boarding&&l.alighting));console.log('PASS numbered services:',rides.map(l=>[l.type,l.ref,l.from,l.to]));}console.log('PASS route geometry',mode,output.flats.length,'apartments',boarded,'boardings');}
- console.log('PASS real-data routes and monotonic filter checks');
-})().catch(e=>{console.error(e);process.exit(1)});
+const fs = require("node:fs"),
+  vm = require("node:vm"),
+  assert = require("node:assert/strict"),
+  crypto = require("node:crypto").webcrypto;
+const cities = require("./data/cities.json"),
+  snapshot = JSON.parse(
+    fs.readFileSync(process.argv[2] || "data/snapshot.json", "utf8"),
+  );
+const worker = fs.readFileSync("routing.js", "utf8");
+async function test(city) {
+  let out;
+  const context = vm.createContext({
+    fetch: async (path) => new Response(fs.readFileSync(path)),
+    postMessage: (m) => (out = m),
+    crypto,
+    DecompressionStream,
+    Blob,
+    Response,
+    TextDecoder,
+  });
+  vm.runInContext(worker, context);
+  const send = async (data) => {
+    await context.onmessage({ data });
+    return out;
+  };
+  const init = {
+    type: "init",
+    entry: snapshot.cities[city.id],
+    date: snapshot.sourceDate,
+    city,
+  };
+  const { info, type, message } = await send(init);
+  assert.equal(type, "ready", city.name + " " + message);
+  assert(
+    info.counts.nodes > 100 &&
+      info.addresses.length > 0 &&
+      info.map.features.length > 0 &&
+      info.counts.candidates > 0,
+  );
+  const [lat, lon] = vm.runInContext("info.candidates[0]", context);
+  const calc = async (opt = {}) =>
+    send({
+      type: "calculate",
+      mode: "walk",
+      limit: 30,
+      lat,
+      lon,
+      amenities: {},
+      ...opt,
+    });
+  const match = await calc();
+  assert.equal(match.type, "result");
+  assert(match.items.length > 0, city.name);
+  if (["Минск", "Барановичи", "Дисна"].includes(city.name)) {
+    const [, a, b] =
+      city.name === "Минск"
+        ? info.addresses.find((x) => x[0] === "проспект Независимости 58")
+        : ["", lat, lon];
+    console.log(city.name, info.counts, info.addresses.length);
+    for (const mode of ["walk", "car", "transit"]) {
+      let count = 0;
+      for (const limit of [5, 15, 30, 60]) {
+        const result = await calc({ mode, lat: a, lon: b, limit });
+        assert.equal(result.type, "result");
+        assert(result.items.length >= count);
+        count = result.items.length;
+        assert(result.items.every((x) => x.seconds <= limit * 60));
+        if (limit === 30) {
+          const listings = result.items.slice(0, 20);
+          const exact = await calc({ mode, lat: a, lon: b, limit, listings });
+          assert(exact.flats.length > 0);
+          for (const f of exact.flats) {
+            assert(f.route.legs.length);
+            assert(
+              Math.abs(
+                f.route.legs.reduce(
+                  (s, l) => s + l.seconds,
+                  mode === "car" ? 300 : 0,
+                ) - f.seconds,
+              ) <= 3,
+            );
+            assert.equal(f.route.legs[0].points[0][0], f.lat);
+            assert.equal(f.route.legs.at(-1).points.at(-1)[1], b);
+          }
+          console.log(
+            mode,
+            limit,
+            count,
+            "zones,",
+            exact.flats.length,
+            "routes",
+          );
+        }
+      }
+      assert(count > 0);
+    }
+    for (const amenities of [{ shop: 5 }, { park: 10, water: 15 }]) {
+      const result = await calc({ lat: a, lon: b, amenities });
+      assert(
+        result.items.every((x) =>
+          Object.entries(amenities).every(([k, n]) => x.near[k] <= n),
+        ),
+      );
+    }
+    for (const opt of [
+      { mode: "plane" },
+      { limit: 0 },
+      { limit: 61 },
+      { lon: 10 },
+      { lat: NaN },
+      { amenities: { shop: 20 } },
+    ])
+      assert.equal((await calc(opt)).type, "error");
+    assert.equal(
+      (await send({ ...init, entry: { ...init.entry, sha256: "invalid" } }))
+        .type,
+      "error",
+    );
+  }
+  return info.counts.states > 0;
+}
+(async () => {
+  assert.equal(cities.length, 115);
+  assert.equal(new Set(cities.map((c) => c.id)).size, 115);
+  assert.equal(new Set(cities.map((c) => c.name)).size, 115);
+  assert.equal(Object.keys(snapshot.cities).length, 115);
+  let transit = 0;
+  for (const c of cities) transit += Number(await test(c));
+  console.log("PASS", cities.length, "cities,", transit, "with transit states");
+})().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});
