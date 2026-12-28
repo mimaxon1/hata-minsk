@@ -1,0 +1,8 @@
+{
+  "private": true,
+  "scripts": {
+    "dev": "node dev.cjs",
+    "test": "node test-routing.cjs && node test-catalog.cjs",
+    "test:ui": "node test-ui.cjs"
+  }
+}
