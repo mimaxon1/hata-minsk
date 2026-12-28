@@ -1,0 +1,53 @@
+name: Verify Belarus geography
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '27 2 * * 1'
+permissions:
+  contents: read
+concurrency:
+  group: hata-geography
+  cancel-in-progress: false
+jobs:
+  candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install import tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y osmium-tool
+          python -m pip install -r requirements.txt
+      - name: Prepare and validate complete snapshot
+        shell: bash
+        run: |
+          set -euo pipefail
+          src="$RUNNER_TEMP/belarus.osm.pbf"
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 900 --retry 2 https://download.geofabrik.de/europe/belarus-latest.osm.pbf -o "$src"
+          sha256sum "$src"
+          python verify-cities.py "$src"
+          python refresh.py "$src"
+          node test-catalog.cjs
+          mkdir -p candidate/data/by
+          cp data/{snapshot.json,cities.json,LICENSE.txt} candidate/data
+          python - <<'PY'
+          import json,shutil
+          for entry in json.load(open('data/snapshot.json'))['cities'].values():
+              shutil.copy2('data/by/'+entry['file'],'candidate/data/by/')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-belarus
+          retention-days: 14
+          path: candidate/
+          if-no-files-found: error
+          compression-level: 0
